@@ -66,6 +66,21 @@ body {
   font-size: 20px;
   color: #fff;
   box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+  position: relative;
+  transition: box-shadow 0.3s ease, outline 0.3s ease;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+}
+
+.brand-icon-badge {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #0f172a;
+  transition: background 0.3s ease;
 }
 
 .brand-title {

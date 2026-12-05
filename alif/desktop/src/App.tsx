@@ -20,8 +20,20 @@ import GameTab from "./pages/GameTab";
 import PomodoroTab from "./pages/PomodoroTab";
 import TasksTab from "./pages/TasksTab";
 import DiagnosticsTab from "./pages/DiagnosticsTab";
-import { updateAppIcon } from "./appIcon";
+import { updateAppIcon, type TabKey } from "./appIcon";
 import "./App.css";
+
+/** Same accent map as appIcon.ts — drives the live sidebar brand-icon badge. */
+const SECTION_COLOR: Record<TabKey, string> = {
+  universe:    "#38bdf8",
+  products:    "#fbbf24",
+  tasks:       "#34d399",
+  pomodoro:    "#f87171",
+  game:        "#a855f7",
+  mahdia:      "#818cf8",
+  diagnostics: "#34d399",
+  system:      "#818cf8",
+};
 
 interface SystemStats {
   os_name: string;
@@ -65,7 +77,19 @@ export function App() {
       {/* Universal Desktop Sidebar */}
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-icon">أ</div>
+          <div
+            className="brand-icon"
+            style={{
+              boxShadow: `0 4px 14px ${SECTION_COLOR[activeTab]}55`,
+              outline: `2px solid ${SECTION_COLOR[activeTab]}66`,
+            }}
+          >
+            أ
+            <span
+              className="brand-icon-badge"
+              style={{ background: SECTION_COLOR[activeTab] }}
+            />
+          </div>
           <div>
             <div className="brand-title">Alif Desktop</div>
             <div style={{ fontSize: "11px", color: "#64748b" }}>Master All-in-One Suite</div>
