@@ -6,6 +6,7 @@ require('dotenv').config();
 const authRoutes = require('./routes/auth');
 const productRoutes = require('./routes/products');
 const apkRoutes = require('./routes/apk');
+const orderRoutes = require('./routes/orders');
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -20,8 +21,9 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Server is running' });
 });
 
-// Local disk-backed APK upload/download/inspection/ADB routes (work offline without MongoDB)
+// Local disk-backed APK and Orders/Activity routes (work offline without MongoDB)
 app.use('/api/apk', apkRoutes);
+app.use('/api/orders', orderRoutes);
 
 // Ensure database connection (supports both local server and Vercel serverless)
 let isConnected = false;

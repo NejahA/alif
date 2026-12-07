@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 function Register() {
@@ -32,6 +32,14 @@ function Register() {
         <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <button type="submit">Register</button>
       </form>
+      <div className="auth-links">
+        <Link to="/login">Already have an account? Login</Link>
+        <div className="auth-quick-links">
+          <Link to="/apk">📲 Open Local APK Hub</Link>
+          <Link to="/orders">🧾 Orders</Link>
+          <Link to="/analytics">📊 Analytics</Link>
+        </div>
+      </div>
     </div>
   );
 }

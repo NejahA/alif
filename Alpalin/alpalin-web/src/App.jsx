@@ -2,6 +2,9 @@ import { HashRouter as Router, Routes, Route, Navigate } from "react-router-dom"
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import ApkManager from "./pages/ApkManager";
+import OrdersPage from "./pages/OrdersPage";
+import AnalyticsPage from "./pages/AnalyticsPage";
 import './App.css';
 
 function ProtectedRoute({ children }) {
@@ -28,6 +31,9 @@ function App() {
             <ProtectedRoute><Dashboard /></ProtectedRoute>
           }
         />
+        <Route path="/apk" element={<ApkManager />} />
+        <Route path="/orders" element={<OrdersPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </Router>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 function Login() {
@@ -45,6 +45,14 @@ function Login() {
         />
         <button type="submit">Login</button>
       </form>
+      <div className="auth-links">
+        <Link to="/register">Need an account? Register</Link>
+        <div className="auth-quick-links">
+          <Link to="/apk">📲 Open Local APK Hub</Link>
+          <Link to="/orders">🧾 Orders</Link>
+          <Link to="/analytics">📊 Analytics</Link>
+        </div>
+      </div>
     </div>
   );
 }

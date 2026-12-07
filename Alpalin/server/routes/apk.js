@@ -1,12 +1,15 @@
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
 const path = require('path');
 const multer = require('multer');
 
 const apkStore = require('../utils/apkStore');
 const { inspectApkFile } = require('../utils/apkInspector');
 const adbHelper = require('../utils/adbHelper');
+const { logActivity } = require('../utils/localDataStore');
 
 const router = express.Router();
 
@@ -235,10 +238,128 @@ router.post('/upload', runMulter(uploadApk.single('apk')), async (req, res) => {
     };
 
     apkStore.addApk(record);
+    logActivity('apk', 'uploaded', `Uploaded ${record.appName} v${record.versionName}`);
     res.status(201).json(record);
   } catch (error) {
     removeFileQuietly(req.file.path);
     res.status(500).json({ message: error.message || 'Failed to store uploaded APK.' });
+  }
+});
+
+function downloadUrlToFile(targetUrl, destPath, redirectsLeft = 3) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(targetUrl);
+    } catch {
+      return reject(new Error('Invalid URL.'));
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return reject(new Error('Only http and https URLs are supported.'));
+    }
+
+    const client = parsed.protocol === 'https:' ? https : http;
+    const req = client.get(parsed, { timeout: 30000 }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        if (redirectsLeft <= 0) {
+          return reject(new Error('Too many redirects.'));
+        }
+        const nextUrl = new URL(res.headers.location, parsed).toString();
+        return downloadUrlToFile(nextUrl, destPath, redirectsLeft - 1).then(resolve, reject);
+      }
+
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        res.resume();
+        return reject(new Error(`Remote server responded with HTTP ${res.statusCode}.`));
+      }
+
+      let bytes = 0;
+      const out = fs.createWriteStream(destPath);
+      res.on('data', (chunk) => {
+        bytes += chunk.length;
+        if (bytes > MAX_APK_SIZE_BYTES) {
+          req.destroy(new Error('Remote APK exceeds 500 MB limit.'));
+        }
+      });
+      res.pipe(out);
+      out.on('finish', () => resolve({ bytes, contentDisposition: res.headers['content-disposition'] || '' }));
+      out.on('error', (err) => {
+        removeFileQuietly(destPath);
+        reject(err);
+      });
+    });
+
+    req.on('timeout', () => {
+      req.destroy(new Error('Download timed out.'));
+    });
+    req.on('error', (err) => {
+      removeFileQuietly(destPath);
+      reject(err);
+    });
+  });
+}
+
+// POST /api/apk/import-url — fetch an APK from a direct URL into local catalog
+router.post('/import-url', async (req, res) => {
+  const { url, appName, packageName, versionName, versionCode, channel = 'release', releaseNotes = '' } = req.body || {};
+  if (!url || !String(url).trim()) {
+    return res.status(400).json({ message: 'APK download URL is required.' });
+  }
+
+  const id = crypto.randomUUID();
+  let urlFilename = 'imported.apk';
+  try {
+    const parsed = new URL(String(url).trim());
+    const base = path.basename(parsed.pathname || '') || 'imported.apk';
+    urlFilename = sanitizeFilename(base.toLowerCase().endsWith('.apk') ? base : `${base}.apk`);
+  } catch {
+    return res.status(400).json({ message: 'Invalid URL format.' });
+  }
+
+  const storedFilename = `${id}-${urlFilename}`;
+  const destPath = path.join(apkStore.FILES_DIR, storedFilename);
+
+  try {
+    apkStore.ensureStorageDirs();
+    const dlInfo = await downloadUrlToFile(String(url).trim(), destPath);
+    if (dlInfo.bytes === 0) {
+      removeFileQuietly(destPath);
+      return res.status(400).json({ message: 'Downloaded file is empty.' });
+    }
+
+    const inspection = await inspectApkFile(destPath);
+    const parsedVersionCode =
+      versionCode !== undefined && versionCode !== ''
+        ? Number(versionCode)
+        : inspection.manifest.versionCode;
+
+    const record = {
+      id,
+      appName: deriveAppName(appName, inspection, urlFilename),
+      packageName: String(packageName || inspection.manifest.packageName || '').trim() || 'unknown.package',
+      versionName: String(versionName || inspection.manifest.versionName || '1.0.0').trim(),
+      versionCode: Number.isFinite(parsedVersionCode) ? parsedVersionCode : null,
+      channel: String(channel || 'release').trim().toLowerCase(),
+      releaseNotes: String(releaseNotes || `Imported from ${String(url).trim()}`).trim(),
+      originalFilename: urlFilename,
+      storedFilename,
+      size: inspection.size,
+      sha256: inspection.sha256,
+      md5: inspection.md5,
+      downloadCount: 0,
+      downloadHistory: [],
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: 'url-import',
+      inspection,
+    };
+
+    apkStore.addApk(record);
+    logActivity('apk', 'imported', `Imported ${record.appName} v${record.versionName} from URL`);
+    res.status(201).json(record);
+  } catch (error) {
+    removeFileQuietly(destPath);
+    res.status(400).json({ message: error.message || 'Failed to import APK from URL.' });
   }
 });
 
@@ -336,6 +457,7 @@ router.delete('/:id', (req, res) => {
   if (!removed) {
     return res.status(404).json({ message: 'APK not found.' });
   }
+  logActivity('apk', 'deleted', `Deleted APK ${removed.appName} v${removed.versionName}`);
   res.json({ message: 'APK deleted successfully.', id: removed.id });
 });
 

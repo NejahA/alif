@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import axios from 'axios';
+import Navbar from '../components/Navbar';
 
 const DEFAULT_APK_API = import.meta.env.VITE_APK_API_URL || 'http://localhost:5000';
 const CHANNELS = ['release', 'beta', 'alpha', 'internal'];
@@ -64,6 +64,8 @@ export default function ApkManager() {
   const [uploading, setUploading] = useState(false);
   const [inspectingPreview, setInspectingPreview] = useState(false);
   const [previewInspection, setPreviewInspection] = useState(null);
+  const [uploadMode, setUploadMode] = useState('file'); // file | url
+  const [importUrl, setImportUrl] = useState('');
 
   // Download state
   const [downloadProgress, setDownloadProgress] = useState({}); // { [id]: { percent, loaded, total } }
@@ -97,7 +99,6 @@ export default function ApkManager() {
   const [adbBusy, setAdbBusy] = useState(false);
   const [adbMessage, setAdbMessage] = useState('');
 
-  const token = localStorage.getItem('token');
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   const checkHealth = useCallback(async (base) => {
@@ -462,31 +463,72 @@ export default function ApkManager() {
     setDownloadHistory([]);
   };
 
+  const handleImportUrlSubmit = async (e) => {
+    e.preventDefault();
+    if (!importUrl.trim()) {
+      setError('Please enter an .apk download URL.');
+      return;
+    }
+    try {
+      setUploading(true);
+      setError('');
+      setNotice('');
+      const res = await axios.post(`${apiBase}/api/apk/import-url`, {
+        url: importUrl.trim(),
+        appName: uploadForm.appName,
+        packageName: uploadForm.packageName,
+        versionName: uploadForm.versionName,
+        versionCode: uploadForm.versionCode,
+        channel: uploadForm.channel,
+        releaseNotes: uploadForm.releaseNotes,
+      });
+      setNotice(`Imported "${res.data.appName}" (v${res.data.versionName}) from URL.`);
+      setImportUrl('');
+      setUploadForm({
+        appName: '',
+        packageName: '',
+        versionName: '',
+        versionCode: '',
+        channel: 'release',
+        releaseNotes: '',
+      });
+      await fetchCatalog();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to import APK from URL.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleCopyDownloadUrl = async (apk) => {
+    const url = `${apiBase}/api/apk/${apk.id}/download`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice(`Copied direct download link for ${apk.appName}.`);
+    } catch {
+      setNotice(`Direct download link: ${url}`);
+    }
+  };
+
+  const handleExportCatalogJson = () => {
+    const blob = new Blob([JSON.stringify(apks, null, 2)], { type: 'application/json' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `alpalin-apk-catalog-${Date.now()}.json`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
   const readyDevices = adbDevices.filter((d) => d.state === 'device');
 
   return (
     <div className="dashboard">
-      {/* Header */}
-      <header className="dash-header">
-        <div className="dash-header-left">
-          <h1 className="dash-logo">Alpalin</h1>
-          <span className="dash-subtitle">APK Distribution &amp; Device Hub</span>
-        </div>
-        <nav className="dash-nav">
-          {token ? (
-            <Link to="/dashboard" className="nav-link">
-              📦 Inventory
-            </Link>
-          ) : (
-            <Link to="/login" className="nav-link">
-              🔐 Login
-            </Link>
-          )}
-          <Link to="/apk" className="nav-link nav-link-active">
-            📲 APK Hub
-          </Link>
-        </nav>
-        <div className="dash-header-right">
+      <Navbar
+        subtitle="APK Distribution & Device Hub"
+        rightSlot={
           <span className={`server-pill server-${serverStatus}`}>
             <span className="status-dot" />
             {serverStatus === 'online'
@@ -495,8 +537,8 @@ export default function ApkManager() {
                 ? 'Checking Server...'
                 : 'Server Offline'}
           </span>
-        </div>
-      </header>
+        }
+      />
 
       <main className="dash-main">
         {/* Local Server Endpoint Bar */}
@@ -564,8 +606,23 @@ export default function ApkManager() {
         {/* Upload & Inspector Card */}
         <section className="form-card apk-upload-card">
           <div className="form-header">
-            <h3>⬆️ Upload &amp; Inspect APK</h3>
-            {selectedFile && (
+            <div className="apk-mode-tabs">
+              <button
+                type="button"
+                className={`btn btn-sm ${uploadMode === 'file' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setUploadMode('file')}
+              >
+                ⬆️ Upload .APK File
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${uploadMode === 'url' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setUploadMode('url')}
+              >
+                🌐 Import from URL
+              </button>
+            </div>
+            {uploadMode === 'file' && selectedFile && (
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -577,36 +634,52 @@ export default function ApkManager() {
             )}
           </div>
 
-          <form onSubmit={handleUploadSubmit} className="product-form">
-            <div
-              className={`apk-dropzone ${dragActive ? 'apk-dropzone-active' : ''}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".apk"
-                style={{ display: 'none' }}
-                onChange={(e) => applyFileSelection(e.target.files?.[0])}
-              />
-              {selectedFile ? (
-                <div className="apk-file-picked">
-                  <strong>📦 {selectedFile.name}</strong>
-                  <span>{formatBytes(selectedFile.size)} • Ready to inspect or upload</span>
-                </div>
-              ) : (
-                <div className="apk-dropzone-prompt">
-                  <strong>Drop an .apk file here or click to browse</strong>
-                  <span>Supports signed/unsigned Android APKs up to 500 MB</span>
-                </div>
-              )}
-            </div>
+          <form
+            onSubmit={uploadMode === 'file' ? handleUploadSubmit : handleImportUrlSubmit}
+            className="product-form"
+          >
+            {uploadMode === 'file' ? (
+              <div
+                className={`apk-dropzone ${dragActive ? 'apk-dropzone-active' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={handleDrop}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".apk"
+                  style={{ display: 'none' }}
+                  onChange={(e) => applyFileSelection(e.target.files?.[0])}
+                />
+                {selectedFile ? (
+                  <div className="apk-file-picked">
+                    <strong>📦 {selectedFile.name}</strong>
+                    <span>{formatBytes(selectedFile.size)} • Ready to inspect or upload</span>
+                  </div>
+                ) : (
+                  <div className="apk-dropzone-prompt">
+                    <strong>Drop an .apk file here or click to browse</strong>
+                    <span>Supports signed/unsigned Android APKs up to 500 MB</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="form-group">
+                <label>Direct APK Download URL</label>
+                <input
+                  type="url"
+                  value={importUrl}
+                  onChange={(e) => setImportUrl(e.target.value)}
+                  placeholder="https://example.com/releases/app-release.apk"
+                  required
+                />
+              </div>
+            )}
 
             {previewInspection && (
               <div className="apk-preview-strip">
@@ -721,9 +794,15 @@ export default function ApkManager() {
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={uploading || !selectedFile}
+                disabled={uploading || (uploadMode === 'file' ? !selectedFile : !importUrl.trim())}
               >
-                {uploading ? 'Uploading...' : 'Upload APK to Catalog'}
+                {uploading
+                  ? uploadMode === 'file'
+                    ? 'Uploading...'
+                    : 'Importing...'
+                  : uploadMode === 'file'
+                    ? 'Upload APK to Catalog'
+                    : 'Fetch & Import APK'}
               </button>
             </div>
           </form>
@@ -751,6 +830,15 @@ export default function ApkManager() {
                 {ch.toUpperCase()}
               </button>
             ))}
+            {apks.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={handleExportCatalogJson}
+              >
+                ⬇ Export JSON
+              </button>
+            )}
           </div>
         </section>
 
@@ -854,6 +942,14 @@ export default function ApkManager() {
                           title="Download APK"
                         >
                           {dl ? `${dl.percent}%` : '⬇️ Download'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-secondary"
+                          onClick={() => handleCopyDownloadUrl(apk)}
+                          title="Copy Direct Download Link"
+                        >
+                          🔗
                         </button>
                         <button
                           type="button"
