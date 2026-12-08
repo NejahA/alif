@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'screens/home_shell.dart';
 import 'state/transfer_controller.dart';
@@ -41,7 +41,7 @@ class _AlpalinApkAppState extends State<AlpalinApkApp> {
     );
 
     return MaterialApp(
-      title: 'Alpalin APK Transfer',
+      title: 'Restate',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
       theme: ThemeData(

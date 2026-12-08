@@ -118,7 +118,7 @@ class ApkApiService {
     String? versionCode,
     required String channel,
     required String releaseNotes,
-    String uploadedBy = 'flutter-apk',
+    String uploadedBy = 'restate-apk',
     ProgressCallback? onSendProgress,
     CancelToken? cancelToken,
   }) async {

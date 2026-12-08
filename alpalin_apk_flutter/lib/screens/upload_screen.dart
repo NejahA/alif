@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/apk_models.dart';
 import '../state/transfer_controller.dart';
@@ -51,14 +51,12 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   Future<void> _pickApkFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['apk'],
-      withData: false,
     );
-    if (result == null || result.files.isEmpty) return;
+    if (picked == null) return;
 
-    final picked = result.files.first;
     final path = picked.path;
     if (path == null) {
       if (!mounted) return;

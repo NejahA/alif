@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../state/transfer_controller.dart';
 import 'catalog_screen.dart';
@@ -19,7 +19,7 @@ class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0;
 
   static const List<String> _titles = [
-    'APK Catalog',
+    'Restate',
     'Upload APK',
     'Downloads & Queue',
     'Settings',
