@@ -1,0 +1,38 @@
+[
+  {
+    "id": "seed-ready-1",
+    "title": "A Note for the Next Chapter",
+    "message": "Remember how nervous you felt before launching this project? You still shipped it anyway. Take a breath and celebrate how far you have come.",
+    "prompt": "What risk am I glad I took (or wish I was braver about)?",
+    "mood": "hopeful",
+    "createdAt": "2026-12-05T13:37:37.008Z",
+    "unlockAt": "2026-12-08T11:37:37.008Z",
+    "unsealedAt": null,
+    "reflection": null,
+    "reflectedAt": null
+  },
+  {
+    "id": "seed-sealed-1",
+    "title": "Seven-Day Sprint Check-In",
+    "message": "Did you keep the momentum going this week without burning out? Check your journal and reward yourself with an unplugged evening.",
+    "prompt": "What is one habit or project I hope is thriving when this opens?",
+    "mood": "ambitious",
+    "createdAt": "2026-12-07T13:37:37.008Z",
+    "unlockAt": "2026-12-14T13:37:37.008Z",
+    "unsealedAt": null,
+    "reflection": null,
+    "reflectedAt": null
+  },
+  {
+    "id": "seed-unsealed-1",
+    "title": "Rainy Afternoon Gratitude",
+    "message": "Coffee on the desk, rain tapping the window, and a quiet hour to think clearly. Today felt small in the best possible way.",
+    "prompt": "Describe today in three vivid sensory details.",
+    "mood": "grateful",
+    "createdAt": "2026-11-24T13:37:37.008Z",
+    "unlockAt": "2026-12-01T13:37:37.008Z",
+    "unsealedAt": "2026-12-02T13:37:37.008Z",
+    "reflection": "Reading this back made me slow down and make time for another quiet morning.",
+    "reflectedAt": "2026-12-03T13:37:37.008Z"
+  }
+]

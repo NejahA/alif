@@ -23,9 +23,17 @@ export interface ProjectEntry {
   scripts: Record<string, string>;
   hasPackageJson: boolean;
   hasHtml: boolean;
+  entryHtml?: string | null;
   isFlutter: boolean;
   fileCount: number;
 }
+
+// The native IPC bridge (invoke) only exists inside the Tauri desktop shell.
+// In a plain browser preview there is no backend, so guard against the raw
+// "__TAURI_INTERNALS__ is undefined → reading 'invoke'" TypeError.
+const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+const DESKTOP_ONLY =
+  'Launching a process is a native action — open the Alif desktop app (.exe) or run `npm run tauri dev`. It is disabled in the browser preview.';
 
 export default function WorkspaceUniverseTab() {
   const [search, setSearch] = useState('');
@@ -58,6 +66,7 @@ export default function WorkspaceUniverseTab() {
   }, [projects, selectedCategory, search]);
 
   const handleOpenExplorer = async (pathStr: string) => {
+    if (!isTauri) return showNotice(DESKTOP_ONLY);
     try {
       await invoke('open_in_explorer', { folderPath: pathStr });
       showNotice(`Explorer opened: ${pathStr}`);
@@ -67,6 +76,7 @@ export default function WorkspaceUniverseTab() {
   };
 
   const handleOpenVSCode = async (pathStr: string) => {
+    if (!isTauri) return showNotice(DESKTOP_ONLY);
     try {
       await invoke('open_in_vscode', { folderPath: pathStr });
       showNotice(`VS Code launched: ${pathStr}`);
@@ -76,6 +86,7 @@ export default function WorkspaceUniverseTab() {
   };
 
   const handleRunCommand = async (pathStr: string, cmd?: string) => {
+    if (!isTauri) return showNotice(DESKTOP_ONLY);
     try {
       await invoke('run_project_terminal', { folderPath: pathStr, command: cmd || null });
       showNotice(`Started process: ${cmd || 'default dev process'} in ${pathStr}`);
@@ -89,18 +100,66 @@ export default function WorkspaceUniverseTab() {
     setTimeout(() => setActionNotice(null), 4000);
   };
 
-  const getDefaultRunCommand = (p: ProjectEntry) => {
-    if (p.scripts) {
-      if (p.scripts['dev']) return 'npm run dev';
-      if (p.scripts['start']) return 'npm start';
-      if (p.scripts['serve']) return 'npm run serve';
-      const firstKey = Object.keys(p.scripts)[0];
-      if (firstKey) return `npm run ${firstKey}`;
+  // Decide the best way to "launch" a project from the fields we actually have.
+  // npm dev-servers and raw-command scripts run in a terminal; static HTML pages
+  // open in the browser; anything else opens its folder — never a bogus command.
+  const resolveLaunch = (p: ProjectEntry): { kind: 'cmd' | 'browser' | 'folder'; command: string; url?: string } => {
+    const scripts = p.scripts || {};
+    const keys = Object.keys(scripts);
+    const LAUNCH_ORDER = ['dev', 'start', 'serve', 'preview', 'run'];
+    const NON_LAUNCH = new Set(['test', 'lint', 'format', 'typecheck', 'build', 'clean']);
+
+    // 1. Real npm projects → prefer a serving script.
+    if (p.hasPackageJson && keys.length) {
+      const script = LAUNCH_ORDER.find((k) => keys.includes(k))
+        ?? keys.find((k) => !NON_LAUNCH.has(k))
+        ?? keys[0];
+      return { kind: 'cmd', command: `npm run ${script}` };
     }
-    if (p.isFlutter) return 'flutter run';
-    if (p.techStack?.includes('Rust')) return 'cargo run';
-    if (p.techStack?.includes('Python')) return 'python main.py';
-    return 'npm test';
+
+    // 2. Non-npm projects whose "scripts" are raw shell commands (python, etc.).
+    if (!p.hasPackageJson && keys.length) {
+      const key = keys.find((k) => !NON_LAUNCH.has(k)) ?? keys[0];
+      if (scripts[key]) return { kind: 'cmd', command: scripts[key] };
+    }
+
+    // 3. Runtime / framework detection.
+    const tech = p.techStack || [];
+    if (p.isFlutter) return { kind: 'cmd', command: 'flutter run' };
+    if (tech.some((t) => /rust|cargo|tauri/i.test(t))) return { kind: 'cmd', command: 'cargo run' };
+    if (tech.some((t) => /python/i.test(t))) return { kind: 'cmd', command: 'python main.py' };
+
+    // 4. Static HTML → open the entry page in the default browser.
+    if (p.hasHtml) {
+      const rel = p.entryHtml || 'index.html';
+      const url = 'file:///' + `${p.path}\\${rel}`.replace(/\\/g, '/');
+      return { kind: 'browser', command: `start "${rel}"`, url };
+    }
+
+    // 5. Nothing runnable → open the project folder (always succeeds).
+    return { kind: 'folder', command: 'explorer .' };
+  };
+
+  const getDefaultRunCommand = (p: ProjectEntry) => resolveLaunch(p).command;
+
+  // One smart launcher: routes to terminal / browser / Explorer based on the plan.
+  const handleLaunch = async (p: ProjectEntry) => {
+    if (!isTauri) return showNotice(DESKTOP_ONLY);
+    const plan = resolveLaunch(p);
+    try {
+      if (plan.kind === 'browser' && plan.url) {
+        await invoke('open_in_browser', { url: plan.url });
+        showNotice(`Opened ${p.name} in browser (${p.entryHtml || 'index.html'})`);
+      } else if (plan.kind === 'folder') {
+        await invoke('open_in_explorer', { folderPath: p.path });
+        showNotice(`Nothing to run — opened folder for ${p.name}`);
+      } else {
+        await invoke('run_project_terminal', { folderPath: p.path, command: plan.command });
+        showNotice(`Launched ${p.name}: ${plan.command}`);
+      }
+    } catch (err) {
+      showNotice(`Error launching ${p.name}: ${err}`);
+    }
   };
 
   return (
@@ -260,7 +319,7 @@ export default function WorkspaceUniverseTab() {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleRunCommand(p.path, defaultCmd);
+                      handleLaunch(p);
                     }}
                     style={{
                       background: 'rgba(52, 211, 153, 0.15)',
@@ -413,8 +472,9 @@ export default function WorkspaceUniverseTab() {
                     <button
                       key={cmd}
                       onClick={() => {
-                        setCustomCommand(`npm run ${cmd}`);
-                        handleRunCommand(selectedProject.path, `npm run ${cmd}`);
+                        const scriptCmd = selectedProject.hasPackageJson ? `npm run ${cmd}` : script;
+                        setCustomCommand(scriptCmd);
+                        handleRunCommand(selectedProject.path, scriptCmd);
                       }}
                       style={{
                         fontSize: '11px',

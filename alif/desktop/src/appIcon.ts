@@ -5,9 +5,14 @@ export type TabKey =
   | "universe"
   | "products"
   | "tasks"
+  | "habits"
   | "pomodoro"
   | "game"
   | "mahdia"
+  | "calendar"
+  | "notes"
+  | "finance"
+  | "contacts"
   | "diagnostics"
   | "system";
 
@@ -19,9 +24,14 @@ const SECTION: Record<TabKey, string> = {
   universe: "#38bdf8",
   products: "#fbbf24",
   tasks: "#34d399",
+  habits: "#f472b6",
   pomodoro: "#f87171",
   game: "#a855f7",
   mahdia: "#818cf8",
+  calendar: "#22d3ee",
+  notes: "#a3e635",
+  finance: "#fb923c",
+  contacts: "#e879f9",
   diagnostics: "#34d399",
   system: "#818cf8",
 };
@@ -165,6 +175,70 @@ function drawSectionGlyph(ctx: CanvasRenderingContext2D, tab: TabKey) {
       });
       break;
 
+    case "habits": // flame
+      stroke(() => {
+        ctx.moveTo(0, 42);
+        ctx.bezierCurveTo(-30, 32, -34, 2, -14, -16);
+        ctx.bezierCurveTo(-10, -28, -4, -36, 2, -42);
+        ctx.bezierCurveTo(6, -26, 20, -20, 22, -4);
+        ctx.bezierCurveTo(24, 10, 22, 32, 0, 42);
+        ctx.closePath();
+      });
+      break;
+
+    case "calendar": // calendar grid
+      stroke(() => roundRect(ctx, -38, -30, 76, 66, 10));
+      stroke(() => {
+        ctx.moveTo(-38, -10);
+        ctx.lineTo(38, -10);
+      });
+      stroke(() => {
+        ctx.moveTo(-20, -42);
+        ctx.lineTo(-20, -22);
+        ctx.moveTo(20, -42);
+        ctx.lineTo(20, -22);
+      });
+      stroke(() => {
+        for (let r = 0; r < 2; r++) {
+          for (let c = -1; c <= 1; c++) {
+            const x = c * 20;
+            const y = 6 + r * 18;
+            ctx.moveTo(x + 4, y);
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+          }
+        }
+      });
+      break;
+
+    case "notes": // notebook with lines
+      stroke(() => roundRect(ctx, -32, -42, 64, 84, 10));
+      stroke(() => {
+        ctx.moveTo(-14, -42);
+        ctx.lineTo(-14, 42);
+      });
+      stroke(() => {
+        ctx.moveTo(2, -18);
+        ctx.lineTo(22, -18);
+        ctx.moveTo(2, 0);
+        ctx.lineTo(22, 0);
+        ctx.moveTo(2, 18);
+        ctx.lineTo(22, 18);
+      });
+      break;
+
+    case "finance": // wallet
+      stroke(() => roundRect(ctx, -42, -28, 84, 56, 12));
+      stroke(() => roundRect(ctx, 8, -8, 34, 22, 8));
+      stroke(() => ctx.arc(24, 3, 3.5, 0, Math.PI * 2));
+      break;
+
+    case "contacts": // people
+      stroke(() => ctx.arc(-12, -18, 14, 0, Math.PI * 2));
+      stroke(() => ctx.arc(-12, 26, 24, Math.PI, Math.PI * 2));
+      stroke(() => ctx.arc(18, -12, 11, 0, Math.PI * 2));
+      stroke(() => ctx.arc(20, 28, 18, Math.PI, Math.PI * 2));
+      break;
+
     case "diagnostics": // activity pulse
       stroke(() => {
         ctx.moveTo(-44, 0);
@@ -250,6 +324,14 @@ function drawIcon(tab: TabKey): HTMLCanvasElement {
   ctx.restore();
 
   return canvas;
+}
+
+/**
+ * Returns a PNG data URL of the Alif program mark for the given section — used
+ * by the sidebar so the in-app logo matches the live window / taskbar icon.
+ */
+export function iconDataUrl(tab: TabKey): string {
+  return drawIcon(tab).toDataURL("image/png");
 }
 
 /**

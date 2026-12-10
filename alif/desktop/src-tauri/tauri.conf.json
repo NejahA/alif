@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Alif",
+  "productName": "ا",
+  "mainBinaryName": "ا",
   "version": "0.1.0",
   "identifier": "com.alif.desktop",
   "build": {
@@ -12,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Alif Desktop",
+        "title": "ا",
         "width": 1120,
         "height": 720,
         "minWidth": 800,
